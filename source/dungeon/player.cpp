@@ -49,21 +49,21 @@ static const BYTE PlrGFXAnimLens[NUM_CLASSES][NUM_PLR_ANIMS] = {
 /** Specifies the frame of attack and spell animation for which the action is triggered, for each player class. */
 static const BYTE PlrActFrames[NUM_CLASSES][NUM_WANIM_IDS] = {
 	// clang-format off
-	{  9,  9,  9,  9, 11, 10,  9,  9, 11 },
-	{ 10, 10, 10, 10,  7, 13, 10, 10, 11 },
-	{ 12,  9, 12, 12, 16, 16, 12, 12, 12 },
+	{ 10, 10, 10, 10, 12, 11, 10, 10, 12 },
+	{ 11, 11, 11, 11,  8, 14, 11, 11, 12 },
+	{ 13, 10, 13, 13, 17, 17, 13, 13, 13 },
 #ifdef HELLFIRE
-	{  7,  7, 12, 12, 14, 14, 12, 12,  8 },
+	{  8,  8, 13, 13, 15, 15, 13, 13,  9 },
 #endif
 	// clang-format on
 };
 static const BYTE PlrSplFrames[NUM_CLASSES] = {
 	// clang-format off
-	14,
-	12,
+	15,
+	13,
 	 9,
 #ifdef HELLFIRE
-	13,
+	14,
 #endif
 	// clang-format on
 };
@@ -293,18 +293,21 @@ void InitPlayer(int pnum)
 	plr._pNextExper = PlrExpLvlsTbl[plr._pLevel];
 }
 
-static void ProcessPlayer(int pnum)
+static std::pair<int, int> PlrAnimAdd(int pnum, int step)
 {
-	plr._pAnimCnt++;
-	if (plr._pAnimCnt >= plr._pAnimFrameLen) {
-		// if (plr._pmode == PM_WALK || plr._pmode == PM_WALK2 || lastMode == PM_WALK || lastMode == PM_WALK2)
-		//	LogErrorF("step anim %d(%d) at %d:%d", plr._pAnimFrame, plr._pAnimCnt, plr._px, plr._py);
-		plr._pAnimCnt = 0;
-		plr._pAnimFrame++;
-		if (plr._pAnimFrame > plr._pAnimLen) {
-			plr._pAnimFrame = 1;
-		}
+	unsigned animFrame = plr._pAnimFrameNum;
+	unsigned prevFrame = animFrame, lastFrame;
+	animFrame += step;
+	lastFrame = animFrame;
+	// check for overflow
+	if ((animFrame >> PLR_ANIM_SHIFT) > plr._pAnimLen) {
+		animFrame -= plr._pAnimLen << PLR_ANIM_SHIFT;
 	}
+	plr._pAnimFrameNum = animFrame;
+	prevFrame >>= PLR_ANIM_SHIFT;
+	lastFrame >>= PLR_ANIM_SHIFT;
+	// return the affected frame range (ignoring overflow)
+	return std::pair<int, int>(prevFrame, lastFrame);
 }
 
 static void NewPlrAnim(int pnum, unsigned animIdx) //, int dir)
@@ -316,29 +319,95 @@ static void NewPlrAnim(int pnum, unsigned animIdx) //, int dir)
 	// plr._pdir = dir;
 	// plr._pAnimData = anim->paAnimData[dir];
 	plr._pAnimLen = anim->paFrames;
-	plr._pAnimFrame = 1;
-	plr._pAnimCnt = (gbGameLogicProgress < GLP_PLAYERS_DONE && gbGameLogicPnum <= pnum) ? -1 : 0;
-	plr._pAnimFrameLen = PlrAnimFrameLens[animIdx];
+	plr._pAnimFrameNum = (1 << PLR_ANIM_SHIFT) + (1 << PLR_ANIM_SHIFT) / 2; // start with 1.5 frame for better rounding
 	// plr._pAnimWidth = anim->paAnimWidth;
 	// plr._pAnimXOffset = (anim->paAnimWidth - TILE_WIDTH) >> 1;
 }
 
 static void StartWalk(int pnum)
 {
+	int animlen, vel, xvel, yvel, px, py;
+
+	vel = plr._pMaxVelo;
+
+	xvel = offset_x[dir] * vel;
+	yvel = offset_y[dir] * vel;
+
+	animlen = DUN_WIDTH / vel;
+	// if (offset_x[dir] * offset_y[dir] != 0) {
+	if (!(dir & 1)) {
+		xvel = xvel * 181 / 256;
+		yvel = yvel * 181 / 256;
+		animlen = ((unsigned)animlen * 362 + 128) / 256;
+	}
+	plr._pVar2 = xvel * animlen; // WALK_XDIST
+	plr._pVar3 = yvel * animlen; // WALK_YDIST
+#if 0
+	// make the first step (to keep it in sync with MonStartWalk)
+	plr._ppos.x += xvel;
+	plr._ppos.y += yvel;
+#endif
+	plr._pVar6 = plr._pVar4 = xvel; // WALK_XVEL_MAX, WALK_XVEL : velocity of the player in the X-direction
+	plr._pVar7 = plr._pVar5 = yvel; // WALK_YVEL_MAX, WALK_YVEL : velocity of the player in the Y-direction
+#if 0
+	plr._pVar8 = (unsigned)vel / ((DUN_WIDTH * PlrAnimFrameLens[PGX_WALK] / PLR_WALK_ANIMLEN) >> PLR_ANIM_SHIFT); // WALK_ANIM_ADD
+#endif
 	// plr._pmode = PM_WALK;
-	plr._pVar8 = 0;
 
 	NewPlrAnim(pnum, PGX_WALK); //, dir);
 }
 
-static inline void PlrStepAnim(int pnum)
+static void PlrChangeOffset(int pnum)
 {
-	plr._pAnimCnt++;
-	if (plr._pAnimCnt >= plr._pAnimFrameLen) {
-		// LogErrorF("skip anim %d(%d) at %d:%d", plr._pAnimFrame, plr._pAnimCnt, plr._px, plr._py);
-		plr._pAnimCnt = 0;
-		plr._pAnimFrame++;
+	int xoff = plr._pVar4; // WALK_XVEL
+	int yoff = plr._pVar5; // WALK_YVEL
+#if 0
+	plr._ppos.x += xoff;
+	plr._ppos.y += yoff;
+#endif
+	plr._pVar2 -= xoff; // WALK_XDIST
+	plr._pVar3 -= yoff; // WALK_YDIST
+#if 0
+	plr._pVar4 = plr._pVar6; // WALK_XVEL <- WALK_XVEL_MAX
+	plr._pVar5 = plr._pVar7; // WALK_YVEL <- WALK_YVEL_MAX
+
+	UpdateScrollInfo(pnum);
+
+	ChangeLightXY(plr._plid, plr._ppos);
+	ChangeVisionXY(plr._pvid, plr._ppos);
+#endif
+}
+
+static bool PlrDoWalk(int pnum)
+{
+#if 0
+	std::pair<int, int> frameRange = PlrAnimAdd(pnum, plr._pVar8); // WALK_ANIM_ADD
+	for (int i = frameRange.first + 1; i <= frameRange.second; i++) {
+		if ((i & 3) == 3) {
+			PlayWalkSfx(pnum);
+			break;
+		}
 	}
+#endif
+	PlrChangeOffset(pnum);
+
+	if (plr._pVar2 != 0 || plr._pVar3 != 0) { // WALK_XDIST, WALK_YDIST
+		return false;
+	}
+	return true;
+#if 0
+	PlrPlace(pnum, plr._ppos);
+
+	if (plr._pDestAction != ACTION_NONE) {
+		// assert(plr._pmode == PM_WALK);
+		plr._pVar1 = PM_WALK; // STAND_PREV_MODE
+		plr._pmode = PM_STAND;
+	} else {
+		//PlrStartStand(pnum);
+		StartStand(pnum);
+		//ClearPlrPVars(pnum);
+	}
+#endif
 }
 
 int GetWalkSpeedInTicks(int pnum)
@@ -352,33 +421,8 @@ int GetWalkSpeedInTicks(int pnum)
 
 	int result = 0;
 	while (true) {
-		bool stepAnim = false;
-
-		plr._pVar8++; // WALK_TICK
-		switch (plr._pIWalkSpeed) {
-		case 0:
-			stepAnim = false;
-			break;
-		case 1:
-			stepAnim = (plr._pVar8 & 3) == 2;
-			break;
-		case 2:
-			stepAnim = (plr._pVar8 & 1) == 1;
-			break;
-		case 3:
-			stepAnim = true;
-			break;
-		default:
-			ASSUME_UNREACHABLE
-			break;
-		}
-		if (stepAnim) {
-			PlrStepAnim(pnum);
-		}
-		if (plr._pAnimFrame < plr._pAnimLen) {
+		if (!PlrDoWalk(pnum)) {
 			result++;
-
-			ProcessPlayer(pnum);
 			continue;
 		}
 		break;
@@ -401,12 +445,53 @@ static void StartAttack(int pnum)
 	}
 
 	// plr._pmode = PM_ATTACK;
-	plr._pVar4 = ss; // ATTACK_SPEED
+	plr._pVar4 = (32 + ss * 3) * (1 << PLR_ANIM_SHIFT) / (PlrAnimFrameLens[PGX_ATTACK] * 32); // ATTACK_ANIM_ADD
 	// plr._pVar5 = sn; // ATTACK_SKILL
-	// plr._pVar7 = 0;  // ATTACK_ACTION_PROGRESS : 'flags' of sfx and hit
-	plr._pVar8 = 0;  // ATTACK_TICK : speed helper
+	plr._pVar7 = 0;  // ATTACK_ACTION_PROGRESS : 'flags' of sfx and hit
 
 	NewPlrAnim(pnum, PGX_ATTACK); //, dir);
+}
+
+static bool PlrDoAttack(int pnum)
+{
+	unsigned animFrame = PlrAnimAdd(pnum, plr._pVar4).second; // ATTACK_ANIM_ADD
+	return animFrame > plr._pAnimLen;
+#if 0
+	if (animFrame < plr._pAFNum - 1)
+		return;
+
+	if (plr._pVar7 == 0) { // ATTACK_ACTION_PROGRESS
+		plr._pVar7 = 1;
+		PlaySfxLocN(PS_SWING, plr._ppos, 2);
+	}
+	if (animFrame == plr._pAFNum - 1) {
+		return;
+	}
+	if (plr._pVar7 == 1) {
+		plr._pVar7 = 2;
+		PlrTryHit(pnum);
+
+		// return early if the weapon is lost or triggered a got-hit/death animation
+		if (plr._pmode != PM_ATTACK) {
+			return;
+		}
+	}
+	if (animFrame <= plr._pAnimLen) {
+		if (animFrame > plr._pAFNum
+		 && (plr._pDestAction == ACTION_ATTACK
+		  || plr._pDestAction == ACTION_ATTACKMON
+		  || plr._pDestAction == ACTION_ATTACKPLR
+		  || (plr._pDestAction == ACTION_OPERATE && objects[plr._pDestParam4]._oBreak != OBM_UNBREAKABLE))) {
+			// assert(plr._pmode == PM_ATTACK);
+			plr._pVar1 = PM_ATTACK; // STAND_PREV_MODE
+			plr._pmode = PM_STAND;
+		}
+	} else {
+		//PlrStartStand(pnum);
+		StartStand(pnum);
+		//ClearPlrPVars(pnum);
+	}
+#endif
 }
 
 int GetAttackSpeedInTicks(int pnum, int sn)
@@ -420,55 +505,10 @@ int GetAttackSpeedInTicks(int pnum, int sn)
 
 	StartAttack(pnum);
 
-	int res = 0, result = 0;
+	int result = 0;
 	while (true) {
-		bool stepAnim = false;
-
-		plr._pVar8++;         // ATTACK_TICK
-		switch (plr._pVar4) { // ATTACK_SPEED
-		/*case -4:
-			if ((plr._pVar8 & 1) == 1)
-				plr._pAnimCnt--;
-			break;*/
-		case -3:
-			if ((plr._pVar8 % 3u) == 0)
-				plr._pAnimCnt--;
-			break;
-		case -2:
-			if ((plr._pVar8 & 3) == 2)
-				plr._pAnimCnt--;
-			break;
-		case -1:
-			if ((plr._pVar8 & 7) == 4)
-				plr._pAnimCnt--;
-			break;
-		case 0:
-			break;
-		case 1:
-			stepAnim = (plr._pVar8 & 7) == 4;
-			break;
-		case 2:
-			stepAnim = (plr._pVar8 & 3) == 2;
-			break;
-		case 3:
-			stepAnim = (plr._pVar8 & 1) == 1;
-			break;
-		case 4:
-			stepAnim = true;
-			break;
-		default:
-			ASSUME_UNREACHABLE
-			break;
-		}
-		if (stepAnim) {
-			PlrStepAnim(pnum);
-		}
-		if (plr._pAnimFrame < plr._pAnimLen) {
-			if (plr._pAnimFrame <= plr._pAFNum)
-				res++;
+		if (!PlrDoAttack(pnum)) {
 			result++;
-
-			ProcessPlayer(pnum);
 			continue;
 		}
 		break;
@@ -481,16 +521,51 @@ static void StartSpell(int pnum)
 	int animIdx;
 	const SpellData* sd;
 
+	plr._pVar4 = (32 + ss * 3) * (1 << PLR_ANIM_SHIFT) / (PlrAnimFrameLens[PGX_MAGIC] * 32); // SPELL_ANIM_ADD
 	plr._pVar5 = plr._pDestParam3; // SPELL_NUM : the spell to be cast
 	// plr._pVar6 = plr._pDestParam4; // SPELL_LEVEL
-	// plr._pVar7 = FALSE;            // SPELL_ACTION_PROGRESS : 'flag' of cast
-	plr._pVar8 = 0;                // SPELL_TICK : speed helper
+	plr._pVar7 = FALSE;            // SPELL_ACTION_PROGRESS : 'flag' of cast
 	// plr._pmode = PM_SPELL;
 
 	sd = &spelldata[plr._pVar5]; // SPELL_NUM
 	animIdx = PGX_FIRE + sd->sType - STYPE_FIRE;
 
 	NewPlrAnim(pnum, animIdx); //, plr._pdir);
+}
+
+static bool PlrDoSpell(int pnum)
+{
+	unsigned animFrame = PlrAnimAdd(pnum, plr._pVar4).second; // SPELL_ANIM_ADD
+	return animFrame > plr._pAnimLen;
+#if 0
+	if (animFrame < plr._pSFNum)
+		return false;
+    return true;
+	if (!plr._pVar7) { // SPELL_ACTION_PROGRESS
+		plr._pVar7 = TRUE;
+		const POS32 dp = { plr._pVar1, plr._pVar2 }; // SPELL_TARGET_X, SPELL_TARGET_Y
+		AddMissile(plr._ppos, dp, plr._pdir,
+			spelldata[plr._pVar5].sMissile, MST_PLAYER, pnum, plr._pVar6); // SPELL_NUM, SPELL_LEVEL
+		// return early if the player is teleported or triggered a (charge) animation
+		if (plr._pmode != PM_SPELL) {
+			return;
+		}
+	}
+	if (animFrame <= plr._pAnimLen) {
+		if (animFrame > plr._pSFNum
+		 && (plr._pDestAction == ACTION_SPELL
+		  || plr._pDestAction == ACTION_SPELLMON
+		  || plr._pDestAction == ACTION_SPELLPLR)) {
+			// assert(plr._pmode == PM_SPELL);
+			plr._pVar1 = PM_SPELL; // STAND_PREV_MODE
+			plr._pmode = PM_STAND;
+		}
+	} else {
+		//PlrStartStand(pnum);
+		StartStand(pnum);
+		//ClearPlrPVars(pnum);
+	}
+#endif
 }
 
 int GetCastSpeedInTicks(int pnum, int sn)
@@ -504,37 +579,10 @@ int GetCastSpeedInTicks(int pnum, int sn)
 
 	StartSpell(pnum);
 
-	int res = 0, result = 0;
+	int result = 0;
 	while (true) {
-		bool stepAnim = false;
-
-		plr._pVar8++; // SPELL_TICK
-		switch (plr._pIBaseCastSpeed) {
-		case 0:
-			stepAnim = false;
-			break;
-		case 1:
-			stepAnim = (plr._pVar8 & 3) == 2;
-			break;
-		case 2:
-			stepAnim = (plr._pVar8 & 1) == 1;
-			break;
-		case 3:
-			stepAnim = true;
-			break;
-		default:
-			ASSUME_UNREACHABLE
-			break;
-		}
-		if (stepAnim) {
-			PlrStepAnim(pnum);
-		}
-		if (plr._pAnimFrame < plr._pAnimLen) {
-			if (plr._pAnimFrame <= plr._pSFNum)
-				res++;
+		if (!PlrDoSpell(pnum)) {
 			result++;
-
-			ProcessPlayer(pnum);
 			continue;
 		}
 		break;
@@ -547,7 +595,24 @@ static void PlrStartGetHit(int pnum) // , int dir)
 	NewPlrAnim(pnum, PGX_GOTHIT); //, dir);
 
 	// plr._pmode = PM_GOTHIT;
+	plr._pVar4 = (64 + ss * 11) * (1 << PLR_ANIM_SHIFT) / (PlrAnimFrameLens[PGX_GOTHIT] * 64); // GOTHIT_ANIM_ADD
 	plr._pVar8 = 0; // GOTHIT_TICK
+}
+
+static bool PlrDoGotHit(int pnum)
+{
+	unsigned animFrame = PlrAnimAdd(pnum, plr._pVar4).second; // GOTHIT_ANIM_ADD
+	return animFrame > plr._pAnimLen;
+#if 0
+	if (animFrame <= plr._pAnimLen)
+		return;
+	//PlrStartStand(pnum);
+	StartStand(pnum);
+	//ClearPlrPVars(pnum);
+	if (random_(3, 4) != 0) {
+		ArmorDur(pnum);
+	}
+#endif
 }
 
 int GetRecoverySpeedInTicks(int pnum)
@@ -559,37 +624,10 @@ int GetRecoverySpeedInTicks(int pnum)
 
 	PlrStartGetHit(pnum);
 
-	int res = 0, result = 0;
+	int result = 0;
 	while (true) {
-		bool stepAnim = false;
-
-		plr._pVar8++; // GOTHIT_TICK
-		switch (plr._pIRecoverySpeed) {
-		case 0:
-			stepAnim = false;
-			break;
-		case 1:
-			stepAnim = (plr._pVar8 & 3) == 2;
-			break;
-		case 2:
-			stepAnim = (plr._pVar8 & 1) == 1;
-			break;
-		case 3:
-			stepAnim = true;
-			break;
-		default:
-			ASSUME_UNREACHABLE
-			break;
-		}
-		if (stepAnim) {
-			PlrStepAnim(pnum);
-		}
-		if (plr._pAnimFrame < plr._pAnimLen) {
-			// if (plr._pAnimFrame <= plr._pSFNum)
-			res++;
+		if (!PlrDoGotHit(pnum)) {
 			result++;
-
-			ProcessPlayer(pnum);
 			continue;
 		}
 		break;

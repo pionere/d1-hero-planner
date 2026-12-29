@@ -391,6 +391,8 @@ void CalcPlrItemVals(int pnum, bool Loadgfx)
 
 	// calculate walk speed
 	plr._pIWalkSpeed = WalkSpeed(iflgs);
+	// assert(plr._pAnims[PGX_WALK].paFrames == PLR_WALK_ANIMLEN); -- might not be loaded yet...
+	plr._pMaxVelo = (32 + plr._pIWalkSpeed * 3) * DUN_WIDTH / (PLR_WALK_ANIMLEN * 32);
 
 	// calculate (hit-)recovery speed
 	plr._pIRecoverySpeed = RecoverySpeed(iflgs);
@@ -782,6 +784,7 @@ void SetItemSData(ItemStruct* is, int idata)
 	is->_iMinDam = ids->iMinDam;
 	is->_iMaxDam = ids->iMaxDam;
 	is->_iBaseCrit = ids->iBaseCrit;
+	is->_iBasePow = ids->iBasePow;
 	is->_iReqStr = ids->iReqStr;
 	is->_iReqMag = ids->iReqMag;
 	is->_iReqDex = ids->iReqDex;
@@ -1087,9 +1090,9 @@ static void SetStaffSpell(ItemStruct* is, unsigned lvl)
 
 	bs = GetStaffSpell(lvl);
 
+	is->_iSpell = bs;
 	sd = &spelldata[bs];
 
-	is->_iSpell = bs;
 	is->_iCharges = RandRangeLow(sd->sStaffMin, sd->sStaffMax);
 	is->_iMaxCharges = is->_iCharges;
 
@@ -1396,7 +1399,7 @@ static void GetItemBonus(int ii, unsigned lvl, BYTE range, bool onlygood, bool a
 
 	switch (is->_itype) {
 	case ITYPE_MISC:
-		if (items[ii]._iMiscId != IMISC_MAP)
+		if (is->_iMiscId != IMISC_MAP)
 			return;
 		flgs = PLT_MAP;
 		break;

@@ -476,7 +476,7 @@ void MonsterDetailsWidget::updateFields()
     typesComboBox->clear();
     
     int dtype = this->ui->dunTypeComboBox->currentIndex();
-    for (int i = 0; i < NUM_MTYPES; i++) {
+    for (int i = 0; i < MT_UNIQUE_FIRST; i++) {
         const std::pair<RANGE, RANGE> ranges = monLevelRange(i, dtype);
         if (ranges.first.from == DLV_INVALID && ranges.second.from == DLV_INVALID)
             continue;
@@ -494,13 +494,11 @@ void MonsterDetailsWidget::updateFields()
         }*/
         typesComboBox->addItem(monsterdata[i].mName, QVariant::fromValue(i + 1));
     }
-    for (int i = 0; ; i++) {
+    for (int i = 0; i < NUM_UMTYPES; i++) {
         const UniqMonData &mon = uniqMonData[i];
-        if (mon.mtype == MT_INVALID)
-            break;
         const std::pair<int, int> ml = uniqMonLevel(i, dtype);
         if (ml.first == DLV_INVALID && ml.second == DLV_INVALID) continue;
-        typesComboBox->addItem(QString("**%1**").arg(mon.mName), QVariant::fromValue(-(i + 1)));
+        typesComboBox->addItem(QString("**%1**").arg(monsterdata[MT_UNIQUE_FIRST + i].mName), QVariant::fromValue(-(i + 1)));
     }
     // typesComboBox->adjustSize();
     mi = typesComboBox->findData(mi);
@@ -508,17 +506,22 @@ void MonsterDetailsWidget::updateFields()
     typesComboBox->setCurrentIndex(mi);
 
     int type = typesComboBox->currentData().value<int>();
+    int monLevel = 2;
     bool unique = type < 0;
     bool minion;
     if (unique) {
         type = -(type + 1);
         const std::pair<int, int> ml = uniqMonLevel(type, dtype);
         QString tooltip;
-        if (ml.first != DLV_INVALID)
+        if (ml.first != DLV_INVALID) {
+            monLevel = AllLevels[ml.first].dLevel;
             tooltip = tr("Dungeon Level %1 (%2)").arg(AllLevels[ml.first].dLevelName).arg(ml.first);
+        }
         if (ml.second != DLV_INVALID) {
             if (ml.first != DLV_INVALID)
                 tooltip += " ";
+            else
+                monLevel = AllLevels[ml.second].dLevel;
             tooltip += tr("Set Level %1 (%2)").arg(AllLevels[ml.second].dLevelName).arg(ml.second);
         }
         typesComboBox->setToolTip(tooltip);
@@ -530,6 +533,7 @@ void MonsterDetailsWidget::updateFields()
         const std::pair<RANGE, RANGE> ranges = monLevelRange(type, dtype);
         QString tooltip;
         if (ranges.first.from != DLV_INVALID) {
+            monLevel = AllLevels[ranges.first.from].dLevel;
             if (ranges.first.from == ranges.first.to)
                 tooltip = tr("Dungeon Level %1 (%2)").arg(AllLevels[ranges.first.from].dLevelName).arg(ranges.first.from);
             else
@@ -538,6 +542,8 @@ void MonsterDetailsWidget::updateFields()
         if (ranges.second.from != DLV_INVALID) {
             if (ranges.first.from != DLV_INVALID)
                 tooltip += " ";
+            else
+                monLevel = AllLevels[ranges.second.from].dLevel;
             if (ranges.second.from == ranges.second.to)
                 tooltip += tr("Set Level %1 (%2)").arg(AllLevels[ranges.second.from].dLevelName).arg(ranges.second.from);
             else
@@ -556,11 +562,13 @@ void MonsterDetailsWidget::updateFields()
     this->ui->dunLevelBonusEdit->setText(QString::number(lvlbonus));
     bool lvlrel = this->ui->dunLevelBonusCheckBox->isChecked();
     this->ui->dunLevelBonusCheckBox->setToolTip(lvlrel ? tr("Level Bonus is relative") : tr("Level Bonus is absolute"));
+    if (lvlrel)
+        monLevel += lvlbonus;
+    else
+        monLevel = lvlbonus;
 
     if (unique) {
-        if (lvlrel)
-            lvlbonus -= uniqMonData[type].muLevel;
-        InitUniqMonster(type, numplrs, lvlbonus, minion);
+        InitUniqMonster(type, numplrs, monLevel, minion);
     } else {
         if (lvlbonus != 0 && false) {
         typedef struct MonHealth {
@@ -601,12 +609,12 @@ void MonsterDetailsWidget::updateFields()
         std::map<int, std::vector<EntryType>> normalAvgAcidMons, uniqAvgAcidMons;
         for (int n = 0; n < typesComboBox->count(); n++) {
             int tt = typesComboBox->itemData(n).value<int>();
-            int lb = lvlbonus;
+            int lvl = monLevel;
+            if (lvlrel)
+                lvl += lvlbonus;
             if (tt < 0) {
                 tt = -(tt + 1);
-                if (lvlrel)
-                    lb -= uniqMonData[tt].muLevel;
-                InitUniqMonster(tt, numplrs, lb, false);
+                InitUniqMonster(tt, numplrs, lvl, false);
 
                 MonsterStruct *mon = &monsters[MAX_MINIONS];
                 if (mon->_mMaxDamage == 0)
@@ -678,9 +686,7 @@ void MonsterDetailsWidget::updateFields()
 #endif
             } else {
                 tt = tt - 1;
-                if (lvlrel)
-                    lb -= monsterdata[tt].mLevel;
-                InitLvlMonster(tt, numplrs, lb);
+                InitLvlMonster(tt, numplrs, lvl);
 
                 MonsterStruct *mon = &monsters[MAX_MINIONS];
                 std::map<int, std::vector<EntryType>> *normalMaxMonsMagic;
@@ -913,9 +919,7 @@ void MonsterDetailsWidget::updateFields()
         }
 
         }
-        if (lvlrel)
-            lvlbonus -= monsterdata[type].mLevel;
-        InitLvlMonster(type, numplrs, lvlbonus);
+        InitLvlMonster(type, numplrs, monLevel);
     }
 
     MonsterStruct *mon = &monsters[MAX_MINIONS];

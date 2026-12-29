@@ -111,13 +111,19 @@ static void InitMonsterGFX(int midx)
 #endif
 		}
 	}
+	if (cmon->cmType >= MT_UNIQUE_FIRST) {
+		int minionType = uniqMonData[cmon->cmType - MT_UNIQUE_FIRST].muType;
+		if (minionType != MT_INVALID)
+			InitMonsterTRN(monAnims, monsterdata[minionType].mTransFile);
+	}
+	InitMonsterTRN(monAnims, monsterdata[cmon->cmType].mTransFile);
+	// assert(monAnims[MA_WALK].maFrameLen == 1);
+	i = monAnims[MA_WALK].maFrames * GAME_CORE_SPEED;
+	cmon->cmMaxVelo = i != 0 ? DUN_WIDTH / i : 0;
+	// assert(monAnims[0].maFrameLen != 0);
+	cmon->cmAnimWidth = Cl2Width(monAnims[0].maAnimData[0]);
 
-	//if (monsterdata[mtype].mTransFile != NULL) {
-		InitMonsterTRN(monAnims, monsterdata[mtype].mTransFile);
-	//}
-
-	cmon->cmWidth = Cl2Width(monAnims[0].maAnimData[0]);
-	cmon->cmXOffset = (cmon->cmWidth - TILE_WIDTH) >> 1;
+	InitMonsterMis(cmon->cmType, cmon->cmAI);
 #endif
 }
 
@@ -125,7 +131,7 @@ static void InitMonsterStats(int midx)
 {
 	MapMonData* cmon;
 	const MonsterData* mdata;
-	unsigned baseLvl, lvlBonus, monLvl;
+	unsigned baseLvl, monLvl;
 
 	cmon = &mapMonTypes[midx];
 
@@ -133,7 +139,6 @@ static void InitMonsterStats(int midx)
 
 	cmon->cmName = mdata->mName;
 	cmon->cmFileNum = mdata->moFileNum;
-	cmon->cmLevel = mdata->mLevel;
 	cmon->cmSelFlag = mdata->mSelFlag;
 	cmon->cmAI = mdata->mAI;
 	cmon->cmFlags = mdata->mFlags;
@@ -151,17 +156,16 @@ static void InitMonsterStats(int midx)
 	cmon->cmMinHP = mdata->mMinHP;
 	cmon->cmMaxHP = mdata->mMaxHP;
 
-	lvlBonus = currLvl._dLevelBonus;
-	cmon->cmAI.aiInt += lvlBonus / 16;
+	monLvl = currLvl._dLevel;
+	cmon->cmAI.aiInt += monLvl / 16;
 
-	cmon->cmHit += lvlBonus * 5 / 2;
-	cmon->cmHit2 += lvlBonus * 5 / 2;
-	cmon->cmMagic += lvlBonus * 5 / 2;
-	cmon->cmEvasion += lvlBonus * 5 / 2;
-	cmon->cmArmorClass += lvlBonus * 5 / 2;
+	cmon->cmHit += monLvl * 5 / 2;
+	cmon->cmHit2 += monLvl * 5 / 2;
+	cmon->cmMagic += monLvl * 5 / 2;
+	cmon->cmEvasion += monLvl * 5 / 2;
+	cmon->cmArmorClass += monLvl * 5 / 2;
 
-	baseLvl = cmon->cmLevel;
-	monLvl = baseLvl + lvlBonus;
+	baseLvl = MON_BASE_LEVEL;
 	cmon->cmLevel = monLvl;
 	cmon->cmMinHP = monLvl * cmon->cmMinHP / baseLvl;
 	cmon->cmMaxHP = monLvl * cmon->cmMaxHP / baseLvl;
@@ -220,7 +224,7 @@ static int AddMonsterType(int type, BOOL scatter)
 		mapMonTypes[i].cmPlaceScatter = FALSE;
 		InitMonsterStats(i); // init stats first because InitMonsterGFX depends on it (cmFileNum)
 		InitMonsterGFX(i);
-		// InitMonsterSFX(i);
+//		InitMonsterSFX(i);
 	}
 
 	if (scatter && !mapMonTypes[i].cmPlaceScatter) {
@@ -256,22 +260,21 @@ void InitLvlMonsters()
 	}
 }
 
-void InitMonster(int mnum, int dir, int mtidx, int x, int y)
+static void InitMonster(int mnum, int dir, int mtidx, POS32 pos)
 {
 	MapMonData* cmon = &mapMonTypes[mtidx];
 	MonsterStruct* mon = &monsters[mnum];
 
 	mon->_mMTidx = mtidx;
-	mon->_mx = x;
-	mon->_my = y;
 	mon->_mdir = dir;
-
-	mon->_mName = cmon->cmName;
-	// mon->_mFileNum = cmon->cmFileNum;
+	SetMonsterPos(mnum, pos);
+	mon->_mType = cmon->cmType;
+//	mon->_mFileNum = cmon->cmFileNum;
 	mon->_mLevel = cmon->cmLevel;
 	mon->_mSelFlag = cmon->cmSelFlag;
+	mon->_mName = cmon->cmName;
 	mon->_mAI = cmon->cmAI; // aiType, aiInt, aiParam1, aiParam2
-	mon->_mFlags = cmon->cmFlags;
+	mon->_mBaseFlags = cmon->cmFlags;
 	mon->_mHit = cmon->cmHit;
 	mon->_mMinDamage = cmon->cmMinDamage;
 	mon->_mMaxDamage = cmon->cmMaxDamage;
@@ -282,21 +285,82 @@ void InitMonster(int mnum, int dir, int mtidx, int x, int y)
 	mon->_mArmorClass = cmon->cmArmorClass;
 	mon->_mEvasion = cmon->cmEvasion;
 	mon->_mMagicRes = cmon->cmMagicRes;
-	// mon->_mAlign_1 = cmon->cmAlign_1;
 	mon->_mExp = cmon->cmExp;
-	// mon->_mAnimWidth = cmon->cmWidth;
-	// mon->_mAnimXOffset = cmon->cmXOffset;
-	// mon->_mAFNum = cmon->cmAFNum;
-	// mon->_mAFNum2 = cmon->cmAFNum2;
-	// mon->_mAlign_0 = cmon->cmAlign_0;
+#if 0
+	mon->_mAFNum = cmon->cmAFNum;
+	mon->_mAFNum2 = cmon->cmAFNum2;
+	mon->_mAFLen = cmon->cmAFLen;
+	mon->_mAFLen2 = cmon->cmAFLen2;
+	mon->_mMaxVelo = cmon->cmMaxVelo;
+	mon->_mAnimWidth = cmon->cmAnimWidth;
+	mon->_mAnimXOffset = cmon->cmXOffset;*/
+	static_assert(offsetof(MapMonData, cmAnimWidth) > offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance I.");
+	static_assert(((offsetof(MapMonData, cmAnimWidth) - offsetof(MapMonData, cmType) + sizeof(cmon->cmAnimWidth)) % 4) == 0, "InitMonster uses DWORD-memcpy to optimize performance III.");
+	static_assert(offsetof(MonsterStruct, _mFileNum) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmFileNum) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance IV.");
+	static_assert(offsetof(MonsterStruct, _mLevel) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmLevel) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance Va.");
+	static_assert(offsetof(MonsterStruct, _mSelFlag) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmSelFlag) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance Vb.");
+	static_assert(offsetof(MonsterStruct, _mName) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmName) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance IIIb.");
+	static_assert(offsetof(MonsterStruct, _mAI) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmAI) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance VI.");
+	static_assert(offsetof(MonsterStruct, _mBaseFlags) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmFlags) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance VII.");
+	static_assert(offsetof(MonsterStruct, _mHit) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmHit) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance VIII.");
+	static_assert(offsetof(MonsterStruct, _mMinDamage) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmMinDamage) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance IX.");
+	static_assert(offsetof(MonsterStruct, _mMaxDamage) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmMaxDamage) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance X.");
+	static_assert(offsetof(MonsterStruct, _mHit2) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmHit2) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XI.");
+	static_assert(offsetof(MonsterStruct, _mMinDamage2) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmMinDamage2) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XII.");
+	static_assert(offsetof(MonsterStruct, _mMaxDamage2) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmMaxDamage2) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XIII.");
+	static_assert(offsetof(MonsterStruct, _mMagic) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmMagic) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XIV.");
+	static_assert(offsetof(MonsterStruct, _mArmorClass) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmArmorClass) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XVI.");
+	static_assert(offsetof(MonsterStruct, _mEvasion) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmEvasion) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XVII.");
+	static_assert(offsetof(MonsterStruct, _mMagicRes) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmMagicRes) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XVIII.");
+	static_assert(offsetof(MonsterStruct, _mExp) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmExp) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XX.");
+	static_assert(offsetof(MonsterStruct, _mAFNum) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmAFNum) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XXIVa.");
+	static_assert(offsetof(MonsterStruct, _mAFNum2) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmAFNum2) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XXIVb.");
+	static_assert(offsetof(MonsterStruct, _mAFLen) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmAFLen) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XXVa.");
+	static_assert(offsetof(MonsterStruct, _mAFLen2) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmAFLen2) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XXVb.");
+	static_assert(offsetof(MonsterStruct, _mAnimWidth) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmAnimWidth) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XXII.");
+	// static_assert(offsetof(MonsterStruct, _mAnimXOffset) - offsetof(MonsterStruct, _mType) == offsetof(MapMonData, cmXOffset) - offsetof(MapMonData, cmType), "InitMonster uses DWORD-memcpy to optimize performance XXIII.");
+	memcpy(&mon->_mType, &cmon->cmType, offsetof(MapMonData, cmAnimWidth) - offsetof(MapMonData, cmType) + sizeof(cmon->cmAnimWidth));
+	mon->_mFlags = mon->_mBaseFlags;
+	mon->_mhitpoints = mon->_mmaxhp = RandRange(cmon->cmMinHP, cmon->cmMaxHP) << 6;
+	mon->_mAnims = cmon->cmAnims;
+	mon->_mAnimData = cmon->cmAnims[MA_STAND].maAnimData[dir];
+	mon->_mAnimFrameLen = cmon->cmAnims[MA_STAND].maFrameLen;
+	mon->_mAnimCnt = random_low(88, mon->_mAnimFrameLen);
+#else
 	mon->_mmaxhp = cmon->cmMaxHP;
     mon->_mhitpoints = cmon->cmMinHP;
-	mon->_mAnimFrameLen = cmon->cmAnims[MA_STAND].maFrameLen;
-	// mon->_mAnimCnt = random_low(88, mon->_mAnimFrameLen);
+	// RandRange(cmon->cmMinHP, cmon->cmMaxHP) << 6;
+	// random_low(88, 1);
+#endif
 	mon->_mAnimLen = cmon->cmAnims[MA_STAND].maFrames;
 	// mon->_mAnimFrame = mon->_mAnimLen == 0 ? 1 : RandRangeLow(1, mon->_mAnimLen);
 	mon->_mmode = MM_STAND;
+#if 0
+	mon->_mVar1 = MM_STAND;           // STAND_PREV_MODE
+	mon->_mVar2 = MON_WALK_DELAY + 1; // STAND_TICK
+	//mon->_mVar3 = 0;	-- should be set before use
+	//mon->_mVar4 = 0;
+	//mon->_mVar5 = 0;
+	//mon->_mVar6 = 0;
+	//mon->_mVar7 = 0;
+	//mon->_mVar8 = 0;
+	mon->_msquelch = 0;
+	//mon->_mMType = 0;	-- should be set before use
+	//mon->_mMLevel = 0;
+	mon->_mgoal = MGOAL_NORMAL;
+	//mon->_mgoalvar1 = 0;	-- should be set before use
+	//mon->_mgoalvar2 = 0;
+	//mon->_mgoalvar3 = 0;
+	mon->_menemy = 0;
+	//mon->_menemyx = 0;
+	//mon->_menemyy = 0;
+	//mon->_mListener = 0;
+	//mon->_mDelFlag = FALSE;
+	mon->_mlastx = 0; // should be set before use (except for stone-rune)
+	mon->_mlasty = 0;
+#endif
 	// mon->_mRndSeed = NextRndSeed();
+	// mon->_mAISeed = -- should be set before use
 
 	mon->_muniqtype = 0;
 	mon->_muniqanim = 0;
@@ -307,12 +371,30 @@ void InitMonster(int mnum, int dir, int mtidx, int x, int y)
 	mon->_mleaderflag = MLEADER_NONE;
 	mon->_mpacksize = 0;
 	mon->_mvid = NO_VISION;
+
+	if (mon->_mType >= MT_UNIQUE_FIRST) {
+		mon->_muniqtype = mon->_mType - MT_UNIQUE_FIRST + 1;
+		mon->_mNameColor = COL_GOLD;
+
+		const UniqMonData* uniqm = &uniqMonData[mon->_mType - MT_UNIQUE_FIRST];
+		if (uniqm->mtalkmsg != TEXT_NONE) {
+			mon->_mgoal = MGOAL_TALKING;
+			mon->_mgoalvar1 = FALSE;           // TALK_INQUIRING
+			mon->_mgoalvar2 = uniqm->mtalkmsg; // TALK_MESSAGE
+		}
+#if 0
+		static_assert(MAX_LIGHT_RAD >= MON_LIGHTRAD, "Light-radius of unique monsters are too high.");
+		if (uniqm->mUnqFlags & UMF_LIGHT) {
+			mon->_mlid = AddLight(mon->_mpos, MON_LIGHTRAD);
+		}
+#endif
+	}
 }
 
 static int PlaceMonster(int mtidx, int x, int y)
 {
     int mnum = MAX_MINIONS + 1;
-    InitMonster(mnum, 0, mtidx, x, y);
+    InitMonster(mnum, 0, mtidx, { x, y });
     return mnum;
 }
 
@@ -332,86 +414,13 @@ static void PlaceGroup(int mtidx, int num, int leaderf, int leader)
             monsters[mnum]._mleader = leader;
             monsters[mnum]._mleaderflag = MLEADER_PRESENT;
             monsters[mnum]._mAI = monsters[leader]._mAI;
+			//if (monsters[mnum]._mAI.aiType != AI_GARG)
+			//	monsters[mnum]._mBaseFlags = monsters[mnum]._mFlags = monsters[mnum]._mBaseFlags & ~MFLAG_GARG_STONE;
         }
     }
 }
 
-static unsigned InitUniqueMonster(int mnum, int uniqindex)
-{
-	const UniqMonData* uniqm;
-	MonsterStruct* mon;
-	unsigned baseLvl, lvlBonus, monLvl;
-
-	mon = &monsters[mnum];
-	mon->_mNameColor = COL_GOLD;
-	mon->_muniqtype = uniqindex + 1;
-
-	uniqm = &uniqMonData[uniqindex];
-	mon->_mLevel = uniqm->muLevel;
-
-	mon->_mExp *= 2;
-	mon->_mName = uniqm->mName;
-	mon->_mhitpoints = mon->_mmaxhp = uniqm->mmaxhp;
-
-	mon->_mAI = uniqm->mAI;
-	mon->_mMinDamage = uniqm->mMinDamage;
-	mon->_mMaxDamage = uniqm->mMaxDamage;
-	mon->_mMinDamage2 = uniqm->mMinDamage2;
-	mon->_mMaxDamage2 = uniqm->mMaxDamage2;
-	mon->_mMagicRes = uniqm->mMagicRes;
-
-	mon->_mHit += uniqm->mUnqHit;
-	mon->_mHit2 += uniqm->mUnqHit2;
-	mon->_mMagic += uniqm->mUnqMag;
-	mon->_mEvasion += uniqm->mUnqEva;
-	mon->_mArmorClass += uniqm->mUnqAC;
-
-	lvlBonus = currLvl._dLevelBonus;
-	mon->_mAI.aiInt += lvlBonus / 16;
-
-	/*mon->_mHit += lvlBonus * 5 / 2;
-	mon->_mHit2 += lvlBonus * 5 / 2;
-	mon->_mMagic += lvlBonus * 5 / 2;
-	mon->_mEvasion += lvlBonus * 5 / 2;
-	mon->_mArmorClass += lvlBonus * 5 / 2;*/
-
-	baseLvl = mon->_mLevel;
-	monLvl = baseLvl + lvlBonus;
-	mon->_mLevel = monLvl;
-	mon->_mmaxhp = monLvl * mon->_mmaxhp / baseLvl;
-	// mon->_mExp = monLvl * mon->_mExp / baseLvl;
-	mon->_mMinDamage = monLvl * mon->_mMinDamage / baseLvl;
-	mon->_mMaxDamage = monLvl * mon->_mMaxDamage / baseLvl;
-	mon->_mMinDamage2 = monLvl * mon->_mMinDamage2 / baseLvl;
-	mon->_mMaxDamage2 = monLvl * mon->_mMaxDamage2 / baseLvl;
-
-	if (gnDifficulty == DIFF_HELL) {
-		mon->_mMagicRes = uniqm->mMagicRes2;
-	}
-
-	int mpl = currLvl._dLevelPlyrs;
-	// assert(mpl != 0);
-	mpl++;
-	/*mon->_mmaxhp = (mon->_mmaxhp * mpl) >> 1;
-	// mon->_mExp = (mon->_mExp * mpl) >> 1;
-
-	mon->_mmaxhp <<= 6;*/
-	mon->_mhitpoints = mon->_mmaxhp = (mon->_mmaxhp * mpl) >> 1;
-
-	unsigned flags = uniqm->mUnqFlags;
-	if (flags & UMF_NODROP)
-		mon->_mFlags |= MFLAG_NODROP;
-#if 0
-	static_assert(MAX_LIGHT_RAD >= MON_LIGHTRAD, "Light-radius of unique monsters are too high.");
-	if (flags & UMF_LIGHT) {
-		mon->_mlid = AddLight(mon->_mx, mon->_my, MON_LIGHTRAD);
-	}
-	InitMonsterMis(mon->_mType, mon->_mAI);
-#endif
-	return flags;
-}
-
-static int InitBaseMonster(int type, int numplrs, int lvlBonus)
+static int InitBaseMonster(int type, int numplrs, int level)
 {
     int mnum = MAX_MINIONS;
     int mtidx = 0;
@@ -423,23 +432,23 @@ static int InitBaseMonster(int type, int numplrs, int lvlBonus)
     } else if (gnDifficulty == DIFF_HELL) {
         lvlBonus += HELL_LEVEL_BONUS;
     }
-    currLvl._dLevelBonus = lvlBonus >= 0 ? lvlBonus : 0;
-    AddMonsterType(type, false);
-    InitMonster(mnum, 0, mtidx, 0, 0);
+    currLvl._dLevel = level;
+    mtidx = AddMonsterType(type, FALSE);
+    InitMonster(mnum, 0, mtidx, { 0, 0 });
     return mnum;
 }
 
-void InitLvlMonster(int type, int numplrs, int lvlBonus)
+void InitLvlMonster(int type, int numplrs, int level)
 {
-    InitBaseMonster(type, numplrs, lvlBonus);
+    InitBaseMonster(type, numplrs, level);
 }
 
-void InitUniqMonster(int uniqindex, int numplrs, int lvlbonus, bool minion)
+void InitUniqMonster(int uniqindex, int numplrs, int level, bool minion)
 {
-    int mnum = InitBaseMonster(uniqMonData[uniqindex].mtype, numplrs, lvlbonus);
-    int flags = InitUniqueMonster(mnum, uniqindex);
-    int mtidx = 0;
+    int mnum = InitBaseMonster(MT_UNIQUE_FIRST + uniqindex, numplrs, level);
+    unsigned flags = uniqMonData[uniqindex].mUnqFlags;
     if (minion) {
+        int mtidx = AddMonsterType(uniqMonData[uniqindex].muType, FALSE);
         PlaceGroup(mtidx, MON_PACK_SIZE - 1, flags, mnum);
         memcpy(&monsters[mnum], &monsters[mnum + 1], sizeof(MonsterStruct));
     }
