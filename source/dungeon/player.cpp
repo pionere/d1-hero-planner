@@ -326,7 +326,7 @@ static void NewPlrAnim(int pnum, unsigned animIdx) //, int dir)
 
 static void StartWalk(int pnum, int dir)
 {
-	int animlen, vel, xvel, yvel, px, py;
+	int animlen, vel, xvel, yvel;
 
 	vel = plr._pMaxVelo;
 
@@ -518,7 +518,7 @@ int GetAttackSpeedInTicks(int pnum, int sn)
 
 static void StartSpell(int pnum)
 {
-	int animIdx;
+	int animIdx, ss;
 	const SpellData* sd;
 
 	ss = plr._pIBaseCastSpeed;
@@ -594,6 +594,8 @@ int GetCastSpeedInTicks(int pnum, int sn)
 
 static void PlrStartGetHit(int pnum) // , int dir)
 {
+	int ss;
+
 	NewPlrAnim(pnum, PGX_GOTHIT); //, dir);
 
 	ss = plr._pIRecoverySpeed;
