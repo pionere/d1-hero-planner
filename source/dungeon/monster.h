@@ -12,19 +12,14 @@ extern MonsterStruct monsters[MAXMONSTERS];
 extern MapMonData mapMonTypes[MAX_LVLMTYPES];
 // extern int nummtypes;
 
+void SetMonsterPos(int mnum, POS32 pos);
+
 void InitUniqMonster(int type, int numplrs, int level, bool minion);
 void InitLvlMonster(int type, int numplrs, int level);
 
 // void InitLvlMonsters();
 // void GetLevelMTypes();
 // void InitMonster(int mnum, int dir, int mtidx, int x, int y);
-
-inline void SetMonsterLoc(MonsterStruct* mon, int x, int y)
-{
-	mon->_mx = x;
-	mon->_my = y;
-	mon->_mpos = DungeonToDunPos(x, y);
-}
 
 /* data */
 

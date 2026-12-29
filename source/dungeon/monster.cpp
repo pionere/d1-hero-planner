@@ -420,6 +420,16 @@ static void PlaceGroup(int mtidx, int num, int leaderf, int leader)
     }
 }
 
+void SetMonsterPos(int mnum, POS32 pos)
+{
+	MonsterStruct* mon;
+
+	mon = &monsters[mnum];
+	mon->_mpos = pos;
+	mon->_mx = (unsigned)pos.x / DUN_WIDTH;
+	mon->_my = (unsigned)pos.y / DUN_WIDTH;
+}
+
 static int InitBaseMonster(int type, int numplrs, int level)
 {
     int mnum = MAX_MINIONS;
