@@ -35,6 +35,17 @@ static const uint32_t RndInc = 1;
  */
 static const uint32_t RndMult = 0x015A4E35;
 
+POS32 DungeonToDunPos(int x, int y)
+{
+	x *= DUN_WIDTH;
+	y *= DUN_WIDTH;
+
+	x |= DUN_WIDTH / 2;
+	y |= DUN_WIDTH / 2;
+
+	return { x, y };
+}
+
 /**
  * @brief Set the RNG seed
  * @param s RNG seed

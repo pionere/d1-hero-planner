@@ -13,9 +13,10 @@
 
 DEVILUTION_BEGIN_NAMESPACE
 
-#define MIS_VELO_SHIFT      0
-#define MIS_BASE_VELO_SHIFT 16
-#define MIS_SHIFTEDVEL(x)   ((x) << MIS_VELO_SHIFT)
+/*
+ * Missile velocity values are shifted with MIS_*VELO_SHIFT to the higher range for better precision.
+ */
+#define MIS_VELO_SHIFT      16
 
 static const BYTE BloodBoilLocs[][2] = {
 	// clang-format off
@@ -390,8 +391,8 @@ static void SkillPlrDamage(int sn, int sl, int dist, int mypnum, const MonsterSt
 		static_assert((int)MMT_SKELAX == (int)SPL_SKELAX - (int)SPL_GOLEM, "GetSkillDetails expects ordered SPL/MMT enums III.");
 		static_assert((int)MMT_SKELBW == (int)SPL_SKELBW - (int)SPL_GOLEM, "GetSkillDetails expects ordered SPL/MMT enums IV.");
 		const MonsterData &monData = monsterdata[minionMonData[sn - SPL_GOLEM].mtype];
-		k = monData.mLevel; // baseLvl
-		sl = k + sl;        // monLvl
+		k = MINION_BASE_LEVEL; // baseLvl
+		sl = k + sl;           // monLvl
 		// calculate damage
 		mind = sl * monData.mMinDamage / k;
 		maxd = sl * monData.mMaxDamage / k;
@@ -423,9 +424,11 @@ static void SkillPlrDamage(int sn, int sl, int dist, int mypnum, const MonsterSt
 	case SPL_WIND:
 		mind = (power >> 3) + 7 * sl + 1;
 		maxd = (power >> 3) + 8 * sl + 1;
-		// (dam * 2 * MIA_WIND_LENGTH / 16) << (-3 + 5)
-		mind = mind * 3;
-		maxd = maxd * 3;
+
+		k = MIA_WIND_LENGTH * MIA_WIND_DELAY;
+		k = ((k + 1) << (-3 + 5)) / 16;
+		mind = mind * k;
+		maxd = maxd * k;
 		break;
 #ifdef HELLFIRE
 	/*case SPL_LIGHTWALL:
@@ -678,8 +681,8 @@ void GetSkillDesc(const D1Hero *hero, int sn, int sl)
 		static_assert((int)MMT_SKELAX == (int)SPL_SKELAX - (int)SPL_GOLEM, "GetSkillDetails expects ordered SPL/MMT enums III.");
 		static_assert((int)MMT_SKELBW == (int)SPL_SKELBW - (int)SPL_GOLEM, "GetSkillDetails expects ordered SPL/MMT enums IV.");
 		const MonsterData &monData = monsterdata[minionMonData[sn - SPL_GOLEM].mtype];
-		k = monData.mLevel; // baseLvl
-		sl = k + sl;        // monLvl
+		k = MINION_BASE_LEVEL; // baseLvl
+		sl = k + sl;           // monLvl
 		// calculate damage
 		mind = sl * monData.mMinDamage / k;
 		maxd = sl * monData.mMaxDamage / k;
@@ -955,7 +958,6 @@ int GetBaseMissile(int mtype)
     //case MIS_BLODSTAR:	// TODO: Check beta
     //case MIS_BONE:		// TODO: Check beta
     //case MIS_METLHIT:	// TODO: Check beta
-    case MIS_RHINO:
     case MIS_CHARGE:
     case MIS_TELEPORT:
     case MIS_RNDTELEPORT:
@@ -1053,70 +1055,69 @@ const char *GetElementColor(BYTE mRes)
 }
 
 #ifdef HELLFIRE
-int AddRune(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddLightwall(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddFireexp(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddFireball2(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddRune(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddLightwall(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddFireexp(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddFireball2(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
 #endif
-int AddRingC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddDone(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddArrow(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddFirebolt(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddMage(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddMagmaball(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddLightball(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddPoison(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddWind(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddAcid(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddAcidpud(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddKrull(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddTeleport(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddRndTeleport(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddFirewall(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddFireball(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddLightningC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddLightning(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddBloodBoilC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddBloodBoil(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddBleed(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddMisexp(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddFlash(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddFireWave(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddMeteor(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddChain(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddRhino(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddCharge(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddFireman(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddFlare(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddStone(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddShroud(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddGuardian(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddGolem(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddHeal(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddHealOther(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddElemental(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddWallC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddFireWaveC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddNovaC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddOpItem(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddDisarm(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddInferno(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddInfernoC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-//int AddFireTrap(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddBarrelExp(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddCboltC(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddCbolt(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddResurrect(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddAttract(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddTelekinesis(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddTown(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddPortal(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddApocaC2(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddManashield(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddInfra(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddRage(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddPulse(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
-int AddCallToArms(int mi, int sx, int sy, int dx, int dy, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddRingC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddDone(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddArrow(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddFirebolt(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddMage(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddMagmaball(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddLightball(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddPoison(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddWind(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddAcid(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddAcidpud(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddKrull(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddTeleport(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddRndTeleport(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddFirewall(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddFireball(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddLightningC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddLightning(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddBloodBoilC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddBloodBoil(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddBleed(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddFlash(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddFireWave(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddMeteor(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddChain(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddRhino(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddCharge(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddFireman(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddFlare(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddStone(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddShroud(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddGuardian(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddGolem(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddHeal(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddHealOther(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddElemental(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddWallC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddFireWaveC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddNovaC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddOpItem(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddDisarm(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddInferno(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddInfernoC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+//int AddFireTrap(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddBarrelExp(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddCboltC(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddCbolt(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddResurrect(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddAttract(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddTelekinesis(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddTown(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddPortal(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddApocaC2(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddManashield(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddInfra(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddRage(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddPulse(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
+int AddCallToArms(int mi, POS32 dp, int midir, int micaster, int misource, int spllvl) { return 0; }
 void MI_Dummy(int mi) { }
 void MI_Arrow(int mi) { }
 void MI_AsArrow(int mi) { }
