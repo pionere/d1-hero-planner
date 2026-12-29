@@ -994,7 +994,6 @@ int GetBaseMissile(int mtype)
     //case MIS_BLODSTAR:	// TODO: Check beta
     //case MIS_BONE:		// TODO: Check beta
     //case MIS_METLHIT:	// TODO: Check beta
-    case MIS_RHINO:
     case MIS_CHARGE:
     case MIS_TELEPORT:
     case MIS_RNDTELEPORT:

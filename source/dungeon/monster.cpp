@@ -427,11 +427,11 @@ static int InitBaseMonster(int type, int numplrs, int level)
     monstimgtot = MAX_LVLMIMAGE;
     nummtypes = 0;
     currLvl._dLevelPlyrs = numplrs;
-    if (gnDifficulty == DIFF_NIGHTMARE) {
-        lvlBonus += NIGHTMARE_LEVEL_BONUS;
+/*    if (gnDifficulty == DIFF_NIGHTMARE) {
+        level += NIGHTMARE_LEVEL_BONUS;
     } else if (gnDifficulty == DIFF_HELL) {
-        lvlBonus += HELL_LEVEL_BONUS;
-    }
+        level += HELL_LEVEL_BONUS;
+    }*/
     currLvl._dLevel = level;
     mtidx = AddMonsterType(type, FALSE);
     InitMonster(mnum, 0, mtidx, { 0, 0 });

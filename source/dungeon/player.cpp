@@ -324,7 +324,7 @@ static void NewPlrAnim(int pnum, unsigned animIdx) //, int dir)
 	// plr._pAnimXOffset = (anim->paAnimWidth - TILE_WIDTH) >> 1;
 }
 
-static void StartWalk(int pnum)
+static void StartWalk(int pnum, int dir)
 {
 	int animlen, vel, xvel, yvel, px, py;
 
@@ -417,7 +417,7 @@ int GetWalkSpeedInTicks(int pnum)
 
 	SetPlrAnims(pnum);
 
-	StartWalk(pnum);
+	StartWalk(pnum, DIR_S);
 
 	int result = 0;
 	while (true) {
@@ -521,6 +521,8 @@ static void StartSpell(int pnum)
 	int animIdx;
 	const SpellData* sd;
 
+	ss = plr._pIBaseCastSpeed;
+
 	plr._pVar4 = (32 + ss * 3) * (1 << PLR_ANIM_SHIFT) / (PlrAnimFrameLens[PGX_MAGIC] * 32); // SPELL_ANIM_ADD
 	plr._pVar5 = plr._pDestParam3; // SPELL_NUM : the spell to be cast
 	// plr._pVar6 = plr._pDestParam4; // SPELL_LEVEL
@@ -593,6 +595,8 @@ int GetCastSpeedInTicks(int pnum, int sn)
 static void PlrStartGetHit(int pnum) // , int dir)
 {
 	NewPlrAnim(pnum, PGX_GOTHIT); //, dir);
+
+	ss = plr._pIRecoverySpeed;
 
 	// plr._pmode = PM_GOTHIT;
 	plr._pVar4 = (64 + ss * 11) * (1 << PLR_ANIM_SHIFT) / (PlrAnimFrameLens[PGX_GOTHIT] * 64); // GOTHIT_ANIM_ADD
